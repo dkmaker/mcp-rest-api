@@ -10,6 +10,7 @@ import {
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 import axios, { AxiosInstance, AxiosRequestConfig, Method } from 'axios';
+import { TokenProvider } from './token-provider.js';
 import { VERSION, SERVER_NAME } from './version.js';
 
 if (!process.env.REST_BASE_URL) {
@@ -29,6 +30,7 @@ const AUTH_BASIC_PASSWORD = process.env.AUTH_BASIC_PASSWORD;
 const AUTH_BEARER = process.env.AUTH_BEARER;
 const AUTH_APIKEY_HEADER_NAME = process.env.AUTH_APIKEY_HEADER_NAME;
 const AUTH_APIKEY_VALUE = process.env.AUTH_APIKEY_VALUE;
+const AUTH_TOKEN_MODULE = process.env.AUTH_TOKEN_MODULE;
 const REST_ENABLE_SSL_VERIFY = process.env.REST_ENABLE_SSL_VERIFY !== 'false';
 
 const parseHttpUrl = (value: string, variable: string): URL => {
@@ -182,6 +184,11 @@ const hasBasicAuth = () => AUTH_BASIC_USERNAME && AUTH_BASIC_PASSWORD;
 const hasBearerAuth = () => !!AUTH_BEARER;
 const hasApiKeyAuth = () => AUTH_APIKEY_HEADER_NAME && AUTH_APIKEY_VALUE;
 
+// Used only when no other authentication method is configured
+const tokenProvider = AUTH_TOKEN_MODULE && !hasBasicAuth() && !hasBearerAuth() && !hasApiKeyAuth()
+  ? new TokenProvider(AUTH_TOKEN_MODULE)
+  : undefined;
+
 // Collect custom headers from environment variables
 const getCustomHeaders = (): Record<string, string> => {
   const headers: Record<string, string> = {};
@@ -201,7 +208,7 @@ const getCustomHeaders = (): Record<string, string> => {
 // Names (lowercase) of all headers whose values come from the server configuration
 const getConfiguredHeaderNames = (): Set<string> => {
   const names = Object.keys(getCustomHeaders());
-  if (hasBasicAuth() || hasBearerAuth()) names.push('Authorization');
+  if (hasBasicAuth() || hasBearerAuth() || tokenProvider) names.push('Authorization');
   if (hasApiKeyAuth()) names.push(AUTH_APIKEY_HEADER_NAME as string);
   return new Set(names.map((name) => name.toLowerCase()));
 };
@@ -355,6 +362,8 @@ class RestTester {
     'Bearer token authentication configured' :
   hasApiKeyAuth() ? 
     `API Key using header: ${AUTH_APIKEY_HEADER_NAME}` :
+  tokenProvider ?
+    'Bearer token from AUTH_TOKEN_MODULE, renewed automatically' :
     'No authentication configured'
 } | ${(() => {
   const customHeaders = getCustomHeaders();
@@ -493,9 +502,44 @@ class RestTester {
         };
       }
 
+      // Bearer token from AUTH_TOKEN_MODULE, only for the base origin
+      const applyModuleToken = async (provider: TokenProvider) => {
+        const result = await provider
+          .getToken({ axios: this.axiosInstance, env: process.env })
+          .catch((error: unknown) => {
+            // The cause can contain secrets, so it only goes to the server log
+            console.error('AUTH_TOKEN_MODULE failed:', error instanceof Error ? error.message : 'unknown error');
+            throw new McpError(
+              ErrorCode.InternalError,
+              'Could not get a token from AUTH_TOKEN_MODULE. The cause is in the MCP server log.'
+            );
+          });
+        config.headers = {
+          ...config.headers,
+          'Authorization': `Bearer ${result.token}`
+        };
+        return result;
+      };
+
       try {
-        const startTime = Date.now();
-        const response = await this.axiosInstance.request(config);
+        let moduleToken: Awaited<ReturnType<TokenProvider['getToken']>> | undefined;
+        if (isBaseOrigin && tokenProvider) {
+          authMethod = 'token-module';
+          moduleToken = await applyModuleToken(tokenProvider);
+        }
+
+        let startTime = Date.now();
+        let response = await this.axiosInstance.request(config);
+
+        if (response.status === 401 && tokenProvider && moduleToken) {
+          tokenProvider.invalidate(moduleToken.token);
+          // Retry once, but only if the rejected token could be outdated
+          if (moduleToken.cached) {
+            await applyModuleToken(tokenProvider);
+            startTime = Date.now();
+            response = await this.axiosInstance.request(config);
+          }
+        }
         const endTime = Date.now();
 
         // Prepare response object
