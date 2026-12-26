@@ -151,6 +151,9 @@ Note: Replace the environment variables with your actual values. Only configure 
   - Case-insensitive prefix (HEADER_, header_, HeAdEr_)
   - Case preservation for header names
   - Priority-based application (per-request > auth > custom)
+- Per-request `host` override:
+  - Limited to the origin of REST_BASE_URL, plus origins listed in REST_ALLOWED_HOSTS (comma-separated)
+  - Configured authentication and HEADER_* values are only sent to the origin of REST_BASE_URL, also after redirects
 - Request body handling for POST/PUT methods
 - Response Size Management:
   - Automatic response size limiting (default: 10KB/10000 bytes)
