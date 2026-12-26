@@ -94,6 +94,8 @@ use_mcp_tool('rest-api', 'test_request', {
 ```
 
 - The `host` argument must include the protocol (http or https).
+- `host` must have the same origin as the configured base URL, or an origin listed in `REST_ALLOWED_HOSTS`. Other hosts are refused.
+- Configured authentication and `HEADER_*` values are only sent to the origin of the base URL.
 - If a path is included, any trailing slash will be removed.
 - If `host` is invalid, you will receive a clear error message.
 - The `endpoint` argument must always be a path, never a full URL.

@@ -9,6 +9,13 @@ This document describes all available configuration options for the REST API tes
 - Example: `http://localhost:3000` or `https://api.example.com`
 - Usage: All endpoint paths will be appended to this URL. For example, if REST_BASE_URL is `http://localhost:3000` and you use the endpoint `/api/users`, the full URL will be `http://localhost:3000/api/users`
 
+### REST_ALLOWED_HOSTS (Optional)
+- Description: Comma-separated list of extra origins that the `host` argument may use
+- Default: empty (only the origin of `REST_BASE_URL` is allowed)
+- Example: `https://staging.example.com,http://localhost:3001`
+- Usage: Only the origin (protocol, host and port) is compared; paths are ignored. Requests to any other origin are refused
+- Security: Configured authentication and `HEADER_*` values are only sent to the origin of `REST_BASE_URL`, never to these hosts. They are also removed when a redirect leaves that origin (except an http to https upgrade on the same host with default ports)
+
 ### REST_RESPONSE_SIZE_LIMIT (Optional)
 - Description: Maximum size in bytes for response data
 - Default: 10000 (10KB)
