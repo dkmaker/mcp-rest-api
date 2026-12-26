@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/dkmaker/mcp-rest-api/compare/v0.4.1...v0.4.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update dependencies and github actions ([#48](https://github.com/dkmaker/mcp-rest-api/issues/48)) ([ff38ea7](https://github.com/dkmaker/mcp-rest-api/commit/ff38ea778e9d9ab3a6bc1b954d71c463ef0a3cb7))
+
 ## [0.4.1](https://github.com/dkmaker/mcp-rest-api/compare/v0.4.0...v0.4.1) (2026-12-26)
 
 
