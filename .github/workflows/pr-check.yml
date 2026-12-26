@@ -4,20 +4,24 @@ on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
 
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   # Fast validation - commits, build, tests
   validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '18'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install dependencies
@@ -30,24 +34,32 @@ jobs:
         run: npm run build
 
       - name: Run Tests
-        run: |
-          if [ -f "package.json" ] && grep -q "\"test\":" "package.json"; then
-            npm test
-          else
-            echo "No test script found in package.json"
-          fi
+        run: npm test
+
+      - name: Setup minimum supported Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '18'
+
+      - name: Run Tests on minimum supported Node.js
+        run: npm test
 
   # Claude Code review - runs after validation passes
   review:
     runs-on: ubuntu-latest
     needs: validate
+    # Forks and Dependabot have no access to the Claude token
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot' &&
+      !github.event.pull_request.draft
     permissions:
       contents: read
       pull-requests: write
       id-token: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -56,6 +68,9 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           track_progress: true
+          claude_args: |
+            --model claude-sonnet-5-6
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*)"
 
           prompt: |
             REPO: ${{ github.repository }}
@@ -68,8 +83,7 @@ jobs:
             This project uses Release Please with Conventional Commits.
 
             **Version Bump Rules:**
-            - `feat:` → Minor version bump (0.4.0 → 0.5.0)
-            - `fix:`, `perf:`, `refactor:` → Patch version bump
+            - While below 1.0.0: `feat:`, `fix:`, `perf:`, `refactor:` → Patch version bump, breaking changes (`!`) → Minor
             - `docs:`, `test:`, `ci:`, `build:`, `chore:`, `style:` → No version bump
 
             Note: Commitlint already validated the commit format, so just verify
