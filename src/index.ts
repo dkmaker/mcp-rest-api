@@ -188,6 +188,9 @@ const hasApiKeyAuth = () => AUTH_APIKEY_HEADER_NAME && AUTH_APIKEY_VALUE;
 const tokenProvider = AUTH_TOKEN_MODULE && !hasBasicAuth() && !hasBearerAuth() && !hasApiKeyAuth()
   ? new TokenProvider(AUTH_TOKEN_MODULE)
   : undefined;
+if (AUTH_TOKEN_MODULE && !tokenProvider) {
+  console.error('AUTH_TOKEN_MODULE is ignored because another authentication method is configured');
+}
 
 // Collect custom headers from environment variables
 const getCustomHeaders = (): Record<string, string> => {
@@ -456,12 +459,19 @@ class RestTester {
         );
       }
 
+      let redirected = false;
+      let leftBaseOrigin = false;
+
       // Initialize request config
       const config: AxiosRequestConfig = {
           method: request.params.arguments.method as Method,
           url: fullUrl,
           headers: {},
-          beforeRedirect: dropConfiguredHeadersOnRedirect,
+          beforeRedirect: (options) => {
+            redirected = true;
+            if (!isTrustedRedirect(options.href)) leftBaseOrigin = true;
+            dropConfiguredHeadersOnRedirect(options);
+          },
         };
 
       // Add request body for POST/PUT/PATCH
@@ -505,7 +515,8 @@ class RestTester {
       // Bearer token from AUTH_TOKEN_MODULE, only for the base origin
       const applyModuleToken = async (provider: TokenProvider) => {
         const result = await provider
-          .getToken({ axios: this.axiosInstance, env: process.env })
+          // A copy, so the module cannot change the instance that sends the requests
+          .getToken({ axios: axios.create(this.axiosInstance.defaults), env: process.env })
           .catch((error: unknown) => {
             // The cause can contain secrets, so it only goes to the server log
             console.error('AUTH_TOKEN_MODULE failed:', error instanceof Error ? error.message : 'unknown error');
@@ -531,10 +542,12 @@ class RestTester {
         let startTime = Date.now();
         let response = await this.axiosInstance.request(config);
 
-        if (response.status === 401 && tokenProvider && moduleToken) {
+        // A 401 from another origin says nothing about the token
+        if (response.status === 401 && tokenProvider && moduleToken && !leftBaseOrigin) {
           tokenProvider.invalidate(moduleToken.token);
-          // Retry once, but only if the rejected token could be outdated
-          if (moduleToken.cached) {
+          // Retry once if the rejected token could be outdated. A redirected write is
+          // not sent again, because the API may already have processed it.
+          if (moduleToken.cached && (!redirected || config.method === 'GET')) {
             await applyModuleToken(tokenProvider);
             startTime = Date.now();
             response = await this.axiosInstance.request(config);

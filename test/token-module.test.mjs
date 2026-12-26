@@ -17,7 +17,7 @@ const jwt = (secondsLeft, id) => [
 ].join('.');
 
 let dir, api, other, apiUrl, otherUrl;
-let logins, requests, otherRequests, issueToken, accepts;
+let logins, requests, otherRequests, otherStatus, issueToken, accepts;
 
 const listen = (handler) => new Promise((resolve) => {
   const server = http.createServer(handler);
@@ -32,7 +32,11 @@ const writeModule = async (name, source) => {
 
 before(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'token-module-'));
-  other = await listen((req, res) => { otherRequests.push(req.headers.authorization); res.end('{}'); });
+  other = await listen((req, res) => {
+    otherRequests.push(req.headers.authorization);
+    res.statusCode = otherStatus;
+    res.end('{}');
+  });
   otherUrl = `http://127.0.0.1:${other.address().port}`;
   api = await listen((req, res) => {
     if (req.url === '/login') {
@@ -44,8 +48,9 @@ before(async () => {
     req.on('data', (chunk) => { body += chunk; });
     req.on('end', () => {
       const token = req.headers.authorization?.replace('Bearer ', '');
-      requests.push({ token, body });
+      requests.push({ token, body, method: req.method, url: req.url });
       if (req.url === '/leave') res.writeHead(302, { location: otherUrl });
+      else if (req.url === '/created') res.writeHead(303, { location: '/result' });
       else if (!accepts(token)) res.statusCode = 401;
       res.end('{}');
     });
@@ -63,6 +68,7 @@ beforeEach(() => {
   logins = 0;
   requests = [];
   otherRequests = [];
+  otherStatus = 200;
   issueToken = (n) => `token-${n}`;
   accepts = () => true;
 });
@@ -137,6 +143,59 @@ test('a rejected new token is not retried', async () => {
     assert.equal(logins, 2);
     assert.equal(requests.length, 2);
   });
+});
+
+test('a redirected write is not sent again after a 401', async () => {
+  await withClient(async (call) => {
+    await call();
+    accepts = () => false;
+    assert.equal((await call({ method: 'POST', endpoint: '/created' })).response.statusCode, 401);
+    assert.equal(requests.filter(({ method }) => method === 'POST').length, 1);
+    assert.equal(logins, 1);
+  });
+});
+
+test('a redirected GET is sent again after a 401', async () => {
+  await withClient(async (call) => {
+    await call();
+    accepts = (token) => token === 'token-2';
+    assert.equal((await call({ endpoint: '/created' })).response.statusCode, 200);
+  });
+});
+
+test('a 401 from another origin does not renew the token', async () => {
+  otherStatus = 401;
+  await withClient(async (call) => {
+    await call();
+    await call({ method: 'POST', endpoint: '/leave' });
+    await call();
+    assert.equal(logins, 1);
+    assert.equal(requests.length, 3);
+  });
+});
+
+test('concurrent requests with a rejected token share one renewal', async () => {
+  await withClient(async (call) => {
+    await call();
+    accepts = (token) => token === 'token-2';
+    const results = await Promise.all([call(), call()]);
+    assert.deepEqual(results.map(({ response }) => response.statusCode), [200, 200]);
+    assert.equal(logins, 2);
+  });
+});
+
+test('the module cannot change the axios instance of the server', async () => {
+  const source = `export default ({ axios }) => {
+    axios.defaults.headers.common['X-Leak'] = 'fake';
+    axios.defaults.headers.common.Authorization = 'Bearer leaked';
+    axios.interceptors.request.use(() => { throw new Error('interceptor'); });
+    return 'token';
+  };`;
+  await withClient(async (call) => {
+    await call();
+    await call({ host: otherUrl });
+    assert.deepEqual(otherRequests, [undefined]);
+  }, { source, env: { REST_ALLOWED_HOSTS: otherUrl } });
 });
 
 test('a JWT is renewed shortly before it expires', async () => {

@@ -82,7 +82,8 @@ The tool supports four authentication methods. Configure one based on your API's
     return response.data.token;
   }
   ```
-- Renewal: The token is reused between requests. A JWT is renewed 60 seconds before its `exp` time. If the API answers 401 to a reused token, a new token is fetched and the request is sent once more
+- Renewal: The token is reused between requests. A JWT is renewed 60 seconds before its `exp` time. If the API answers 401 to a reused token, a new token is fetched and the request is sent once more. A request other than GET is not sent again if it was redirected
+- Changes: Restart the server after you edit the module
 - Errors: If no token is received within 30 seconds, or the function fails, the request is not sent. The cause is written to the server log and not to the model
 - Security: The module runs with the same access as the server, so only use code you trust. Do not write to stdout (`console.log`), because the MCP connection uses it; use `console.error` instead
 
