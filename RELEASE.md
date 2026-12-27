@@ -96,22 +96,15 @@ That's it! The automation handles:
 
 If no Release PR exists, it means there are no releasable changes since the last release. Only `feat:`, `fix:`, `perf:`, and `refactor:` commits trigger release PRs.
 
-### Manual Release (Emergency)
+### What If Publishing to NPM Fails?
 
-If you need to release manually (not recommended):
+The GitHub release and tag already exist, so only publish again. Use the tag of the release:
 
 ```bash
-# Update version
-npm version patch  # or minor/major
-
-# Push with tags
-git push --follow-tags
-
-# Create GitHub release manually
-gh release create v0.4.1 --generate-notes
-
-# NPM publish will trigger automatically on release
+gh workflow run npm-publish.yml --ref v0.4.5
 ```
+
+Do not change the version by hand with `npm version`. Release Please also updates `.release-please-manifest.json` and the Claude Code plugin, and the publish workflow stops if the plugin version does not match.
 
 ## Configuration Files
 
