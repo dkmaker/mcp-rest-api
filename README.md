@@ -10,6 +10,23 @@ A TypeScript-based MCP server that enables testing of REST APIs through Claude, 
 
 ## Installation
 
+### Claude Code
+
+Install the plugin. Claude Code asks for the settings and keeps tokens and passwords in its credential store:
+
+```
+/plugin marketplace add dkmaker/my-claude-plugins
+/plugin install mcp-rest-api@my-claude-plugins
+```
+
+See [the plugin guide](https://github.com/dkmaker/mcp-rest-api/blob/main/claude-plugin/README.md) for details. To add only the MCP server instead:
+
+```bash
+claude mcp add rest-api --env REST_BASE_URL=http://localhost:3000 -- npx -y dkmaker-mcp-rest-api
+```
+
+### Other MCP clients
+
 Install the package globally:
 ```bash
 npm install -g dkmaker-mcp-rest-api

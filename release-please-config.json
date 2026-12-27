@@ -10,7 +10,19 @@
       "draft": false,
       "prerelease": false,
       "include-component-in-tag": false,
-      "include-v-in-tag": true
+      "include-v-in-tag": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "claude-plugin/.claude-plugin/plugin.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "claude-plugin/.claude-plugin/plugin.json",
+          "jsonpath": "$.mcpServers['rest-api'].args[1]"
+        }
+      ]
     }
   },
   "changelog-sections": [
