@@ -169,7 +169,7 @@ Note: Replace the environment variables with your actual values. Only configure 
   - Case-insensitive prefix (HEADER_, header_, HeAdEr_)
   - REST_HEADERS takes the same headers as one JSON object. Use it when you start the server with npx on Debian or Ubuntu, where HEADER_* variables with a hyphen are lost. In a JSON configuration file, escape the quotes: `"REST_HEADERS": "{\"X-API-Version\":\"2.0\"}"`
   - Case preservation for header names
-  - Priority-based application (per-request > auth > custom)
+  - Priority-based application (auth > per-request > custom)
 - Per-request `host` override:
   - Limited to the origin of REST_BASE_URL, plus origins listed in REST_ALLOWED_HOSTS (comma-separated)
   - Configured authentication and custom headers are only sent to the origin of REST_BASE_URL, also after redirects

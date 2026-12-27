@@ -29,7 +29,7 @@ To send extra headers with every request, set "Custom headers" to a JSON object:
 {"X-API-Version": "2.0"}
 ```
 
-The value is saved in the credential store, so it can contain secrets.
+The value is saved in the credential store, so it can contain secrets. The server does not start if it is not valid JSON.
 
 ## Tokens that expire
 
