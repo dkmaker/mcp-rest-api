@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.4](https://github.com/dkmaker/mcp-rest-api/compare/v0.4.3...v0.4.4) (2026-12-27)
+
+
+### Features
+
+* add Claude Code plugin ([#29](https://github.com/dkmaker/mcp-rest-api/issues/29)) ([541c002](https://github.com/dkmaker/mcp-rest-api/commit/541c0026a3c044fcfb71e7413fa162d4cb433227))
+
 ## [0.4.3](https://github.com/dkmaker/mcp-rest-api/compare/v0.4.2...v0.4.3) (2026-12-27)
 
 
