@@ -2,7 +2,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![NPM Package](https://img.shields.io/npm/v/dkmaker-mcp-rest-api.svg)](https://www.npmjs.com/package/dkmaker-mcp-rest-api)
 
-A TypeScript-based MCP server that enables testing of REST APIs through Claude Code, Cline, and other MCP clients. This tool allows you to test and interact with any REST API endpoints directly from your development environment.
+A TypeScript-based MCP server that enables testing of REST APIs through Claude, Cline and other MCP clients. This tool allows you to test and interact with any REST API endpoints directly from your development environment.
 
 <a href="https://glama.ai/mcp/servers/izr2sp4rqo">
   <img width="380" height="200" src="https://glama.ai/mcp/servers/izr2sp4rqo/badge?refresh=1234" />
@@ -10,65 +10,29 @@ A TypeScript-based MCP server that enables testing of REST APIs through Claude C
 
 ## Installation
 
-Choose one of the following methods:
+### Claude Code
 
-### Option 1: Claude Code Plugin (Recommended)
+Install the plugin. Claude Code asks for the settings and keeps tokens and passwords in its credential store:
 
-Install via the my-claude-plugins marketplace for automatic configuration:
-
-```bash
-# In Claude Code
+```
 /plugin marketplace add dkmaker/my-claude-plugins
 /plugin install mcp-rest-api@my-claude-plugins
 ```
 
-Then configure with environment variables (see [PLUGIN.md](PLUGIN.md) for details):
+See [the plugin guide](https://github.com/dkmaker/mcp-rest-api/blob/main/claude-plugin/README.md) for details. To add only the MCP server instead:
 
 ```bash
-export REST_MCP_BASE_URL="https://your-api.com"
-export REST_MCP_AUTH_BEARER="your-token"
-claude
+claude mcp add rest-api --env REST_BASE_URL=http://localhost:3000 -- npx -y dkmaker-mcp-rest-api
 ```
 
-### Option 2: Manual MCP Server Configuration
-
-Add the MCP server directly using the `claude mcp add` command:
-
-```bash
-# Basic setup (no authentication)
-claude mcp add --transport stdio rest-api -- npx -y dkmaker-mcp-rest-api
-
-# With Bearer token authentication
-claude mcp add --transport stdio \
-  --env REST_BASE_URL=https://api.example.com \
-  --env AUTH_BEARER=your-token \
-  rest-api -- npx -y dkmaker-mcp-rest-api
-
-# With Basic authentication
-claude mcp add --transport stdio \
-  --env REST_BASE_URL=https://api.example.com \
-  --env AUTH_BASIC_USERNAME=admin \
-  --env AUTH_BASIC_PASSWORD=secret \
-  rest-api -- npx -y dkmaker-mcp-rest-api
-
-# With API Key authentication
-claude mcp add --transport stdio \
-  --env REST_BASE_URL=https://api.example.com \
-  --env AUTH_APIKEY_HEADER_NAME=X-API-Key \
-  --env AUTH_APIKEY_VALUE=your-key \
-  rest-api -- npx -y dkmaker-mcp-rest-api
-```
-
-### Option 3: NPM Global Install (For Cline and other MCP clients)
+### Other MCP clients
 
 Install the package globally:
 ```bash
 npm install -g dkmaker-mcp-rest-api
 ```
 
-Then configure your MCP client. See the [Configuration](#configuration) section below for client-specific setup.
-
-## Configuration for Cline and Other MCP Clients
+## Configuration
 
 ### Cline Custom Instructions
 
