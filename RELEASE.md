@@ -48,11 +48,11 @@ We use [Conventional Commits](https://www.conventionalcommits.org/). Your commit
 
 | Commit Type | Version Bump | Example |
 |-------------|--------------|---------|
-| `feat:` | Minor (0.4.0 → 0.5.0) | `feat: add file upload support` |
+| `feat:` | Patch (0.4.0 → 0.4.1), minor from 1.0.0 | `feat: add file upload support` |
 | `fix:` | Patch (0.4.0 → 0.4.1) | `fix: handle empty response body` |
 | `perf:` | Patch | `perf: optimize large response handling` |
 | `refactor:` | Patch | `refactor: simplify auth logic` |
-| `BREAKING CHANGE:` | Major (0.4.0 → 1.0.0) | Footer in commit body |
+| `BREAKING CHANGE:` | Minor (0.4.0 → 0.5.0), major from 1.0.0 | Footer in commit body |
 
 These commit types are tracked but **don't trigger version bumps**:
 - `docs:` - Documentation changes
@@ -120,7 +120,7 @@ gh release create v0.4.1 --generate-notes
 | `release-please-config.json` | Release Please settings (includes changelog sections) |
 | `.release-please-manifest.json` | Current version tracker |
 | `.github/workflows/release-please.yml` | Creates/updates Release PR |
-| `.github/workflows/npm-publish.yml` | Publishes to NPM on release |
+| `.github/workflows/npm-publish.yml` | Publishes to NPM. Started by `release-please.yml` |
 | `commitlint.config.js` | Commit message validation |
 
 ## Version Numbering
@@ -135,7 +135,7 @@ MAJOR.MINOR.PATCH
   └────────────── Breaking changes
 ```
 
-While in 0.x.x (pre-1.0), minor versions may include breaking changes.
+While in 0.x.x (pre-1.0), new features give a patch version and breaking changes give a minor version. This is set with `bump-patch-for-minor-pre-major` and `bump-minor-pre-major` in `release-please-config.json`.
 
 ## FAQ
 
@@ -169,4 +169,4 @@ BREAKING CHANGE: Response structure changed from array to object.
 Users must update their code to handle the new format.
 ```
 
-This will trigger a major version bump (0.x → 1.0 or 1.x → 2.0).
+This will trigger a minor version bump before 1.0.0 (0.4.x → 0.5.0) and a major version bump after it (1.x → 2.0).
