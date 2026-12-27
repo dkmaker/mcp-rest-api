@@ -13,7 +13,7 @@ In Claude Code:
 
 Claude Code asks for the base URL and the optional settings. Tokens and passwords are saved in Claude Code's credential store, not in `settings.json`. Use only one authentication method.
 
-To change the settings later:
+The settings apply to all your projects. To change them later:
 
 ```
 /plugin configure mcp-rest-api@my-claude-plugins
@@ -49,5 +49,6 @@ Set "Token module" to a local JavaScript file that returns a token. See [the con
 ## Troubleshooting
 
 - The server is not listed in `/mcp`: the base URL is not set. Run the configure command above.
+- The server fails to start: the base URL must begin with `http://` or `https://`.
 - To allow the tool without a prompt, use the permission rule `mcp__plugin_mcp-rest-api_rest-api__test_request`. This also allows requests that change data.
 - To get a new version, run `/plugin marketplace update my-claude-plugins` and then `claude plugin update mcp-rest-api@my-claude-plugins` in your shell.
