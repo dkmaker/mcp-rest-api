@@ -23,24 +23,13 @@ Then ask Claude, for example: "Test the GET /users endpoint".
 
 ## Custom headers
 
-To send extra headers with every request, add them to `env` in `~/.claude/settings.json` and restart Claude Code:
+To send extra headers with every request, set "Custom headers" to a JSON object:
 
 ```json
-{
-  "env": {
-    "HEADER_X-API-Version": "2.0"
-  }
-}
+{"X-API-Version": "2.0"}
 ```
 
-Do not put secrets here, because this file is plain text.
-
-On Debian and Ubuntu, headers with a hyphen in the name do not reach the server this way, because `npx` starts it through `dash`, which removes such variables. Install the package globally there and add the server without the plugin:
-
-```bash
-npm install -g dkmaker-mcp-rest-api
-claude mcp add rest-api --env REST_BASE_URL=http://localhost:3000 --env HEADER_X-API-Version=2.0 -- dkmaker-mcp-rest-api
-```
+The value is saved in the credential store, so it can contain secrets. The server does not start if it is not valid JSON.
 
 ## Tokens that expire
 

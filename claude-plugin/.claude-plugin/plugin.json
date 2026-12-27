@@ -33,6 +33,7 @@
         "AUTH_APIKEY_HEADER_NAME": "${user_config.api_key_header}",
         "AUTH_APIKEY_VALUE": "${user_config.api_key}",
         "AUTH_TOKEN_MODULE": "${user_config.token_module}",
+        "REST_HEADERS": "${user_config.headers}",
         "REST_ALLOWED_HOSTS": "${user_config.allowed_hosts}",
         "REST_ENABLE_SSL_VERIFY": "${user_config.verify_ssl}",
         "REST_RESPONSE_SIZE_LIMIT": "${user_config.response_size_limit}"
@@ -83,6 +84,13 @@
       "type": "file",
       "title": "Token module",
       "description": "Local JavaScript module that returns a bearer token, for tokens that expire",
+      "default": ""
+    },
+    "headers": {
+      "type": "string",
+      "title": "Custom headers",
+      "description": "JSON object with headers for every request, for example {\"X-API-Version\":\"2.0\"}",
+      "sensitive": true,
       "default": ""
     },
     "allowed_hosts": {
