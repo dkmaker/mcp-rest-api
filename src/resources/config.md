@@ -14,7 +14,7 @@ This document describes all available configuration options for the REST API tes
 - Default: empty (only the origin of `REST_BASE_URL` is allowed)
 - Example: `https://staging.example.com,http://localhost:3001`
 - Usage: Only the origin (protocol, host and port) is compared; paths are ignored. Requests to any other origin are refused
-- Security: Configured authentication and `HEADER_*` values are only sent to the origin of `REST_BASE_URL`, never to these hosts. They are also removed when a redirect leaves that origin (except an http to https upgrade on the same host with default ports)
+- Security: Configured authentication and custom headers are only sent to the origin of `REST_BASE_URL`, never to these hosts. They are also removed when a redirect leaves that origin (except an http to https upgrade on the same host with default ports)
 
 ### REST_RESPONSE_SIZE_LIMIT (Optional)
 - Description: Maximum size in bytes for response data
@@ -40,6 +40,12 @@ This document describes all available configuration options for the REST API tes
   HeAdEr_Accept=application/json
   ```
 - Usage: Headers are added to all requests. The header name after `HEADER_` preserves its exact case
+- Limitation: On Debian and Ubuntu, `HEADER_*` variables with a hyphen in the name do not reach the server when it is started with `npx`, because the `dash` shell removes them. Use `REST_HEADERS` instead
+
+### REST_HEADERS (Optional)
+- Description: Custom headers as one JSON object with string values
+- Example: `REST_HEADERS={"X-API-Version":"2.0","Custom-Client":"my-client"}`
+- Usage: Works like `HEADER_*` and can be used together with it. If both set the same header, `REST_HEADERS` is used. The server does not start if the value is invalid
 - Priority: Per-request headers > Authentication headers > Custom global headers
 
 ## Authentication Configuration

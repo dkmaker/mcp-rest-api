@@ -10,6 +10,7 @@ import {
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 import axios, { AxiosInstance, AxiosRequestConfig, Method } from 'axios';
+import { validateHeaderName, validateHeaderValue } from 'http';
 import { TokenProvider } from './token-provider.js';
 import { VERSION, SERVER_NAME } from './version.js';
 
@@ -57,6 +58,32 @@ const ALLOWED_ORIGINS = new Set(
     .filter(Boolean)
     .map((entry) => parseHttpUrl(entry, 'REST_ALLOWED_HOSTS').origin)
 );
+
+// Headers from REST_HEADERS. Errors never include values, because they can be secrets.
+const parseHeaders = (json: string | undefined): Record<string, string> => {
+  if (!json?.trim()) return {};
+  let headers: unknown;
+  try {
+    headers = JSON.parse(json);
+  } catch {
+    // Reported below
+  }
+  if (typeof headers !== 'object' || headers === null || Array.isArray(headers)) {
+    throw new Error('REST_HEADERS must be a JSON object, for example {"X-API-Version":"2.0"}');
+  }
+  for (const [name, value] of Object.entries(headers)) {
+    try {
+      if (typeof value !== 'string') throw new Error();
+      validateHeaderName(name);
+      validateHeaderValue(name, value);
+    } catch {
+      throw new Error(`REST_HEADERS has an invalid name or value for header "${name}". Values must be strings`);
+    }
+  }
+  return headers as Record<string, string>;
+};
+
+const REST_HEADERS = parseHeaders(process.env.REST_HEADERS);
 
 const RESOURCE_NAMES = new Set(['examples', 'response-format', 'config']);
 
@@ -204,8 +231,14 @@ const getCustomHeaders = (): Record<string, string> => {
       headers[headerName] = value;
     }
   }
-  
-  return headers;
+
+  // REST_HEADERS replaces HEADER_* values with the same name, whatever the case
+  const replaced = new Set(Object.keys(REST_HEADERS).map((name) => name.toLowerCase()));
+  for (const name of Object.keys(headers)) {
+    if (replaced.has(name.toLowerCase())) delete headers[name];
+  }
+
+  return { ...headers, ...REST_HEADERS };
 };
 
 // Names (lowercase) of all headers whose values come from the server configuration
