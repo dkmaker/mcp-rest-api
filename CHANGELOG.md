@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.5](https://github.com/dkmaker/mcp-rest-api/compare/v0.4.4...v0.4.5) (2026-12-27)
+
+
+### Features
+
+* set custom headers with one REST_HEADERS variable ([#53](https://github.com/dkmaker/mcp-rest-api/issues/53)) ([41bf118](https://github.com/dkmaker/mcp-rest-api/commit/41bf1188dc2ce90cad1736706b51f76479c782bd))
+
 ## [0.4.4](https://github.com/dkmaker/mcp-rest-api/compare/v0.4.3...v0.4.4) (2026-12-27)
 
 

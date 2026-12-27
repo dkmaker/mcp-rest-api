@@ -1,7 +1,7 @@
 {
   "name": "mcp-rest-api",
   "displayName": "REST API Tester",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Test REST API endpoints from Claude Code, with credentials kept out of the conversation",
   "author": {
     "name": "Christian Pedersen",
@@ -23,7 +23,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "dkmaker-mcp-rest-api@0.4.4"
+        "dkmaker-mcp-rest-api@0.4.5"
       ],
       "env": {
         "REST_BASE_URL": "${user_config.base_url}",
