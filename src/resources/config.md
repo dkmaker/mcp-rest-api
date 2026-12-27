@@ -41,12 +41,12 @@ This document describes all available configuration options for the REST API tes
   ```
 - Usage: Headers are added to all requests. The header name after `HEADER_` preserves its exact case
 - Limitation: On Debian and Ubuntu, `HEADER_*` variables with a hyphen in the name do not reach the server when it is started with `npx`, because the `dash` shell removes them. Use `REST_HEADERS` instead
+- Priority: Per-request headers > Authentication headers > Custom global headers
 
 ### REST_HEADERS (Optional)
 - Description: Custom headers as one JSON object with string values
 - Example: `REST_HEADERS={"X-API-Version":"2.0","Custom-Client":"my-client"}`
 - Usage: Works like `HEADER_*` and can be used together with it. If both set the same header, `REST_HEADERS` is used. The server does not start if the value is invalid
-- Priority: Per-request headers > Authentication headers > Custom global headers
 
 ## Authentication Configuration
 

@@ -50,7 +50,7 @@ const parseHttpUrl = (value: string, variable: string): URL => {
 const BASE_URL = parseHttpUrl(process.env.REST_BASE_URL, 'REST_BASE_URL');
 
 // Origins the 'host' argument may use in addition to the origin of REST_BASE_URL.
-// Configured credentials and HEADER_* values are never sent to these.
+// Configured credentials and custom headers are never sent to these.
 const ALLOWED_ORIGINS = new Set(
   (process.env.REST_ALLOWED_HOSTS ?? '')
     .split(',')
@@ -59,7 +59,8 @@ const ALLOWED_ORIGINS = new Set(
     .map((entry) => parseHttpUrl(entry, 'REST_ALLOWED_HOSTS').origin)
 );
 
-// Headers from REST_HEADERS. Errors never include values, because they can be secrets.
+// Headers from REST_HEADERS. Errors give the position and not the content, because
+// it can be a secret.
 const parseHeaders = (json: string | undefined): Record<string, string> => {
   if (!json?.trim()) return {};
   let headers: unknown;
@@ -71,13 +72,13 @@ const parseHeaders = (json: string | undefined): Record<string, string> => {
   if (typeof headers !== 'object' || headers === null || Array.isArray(headers)) {
     throw new Error('REST_HEADERS must be a JSON object, for example {"X-API-Version":"2.0"}');
   }
-  for (const [name, value] of Object.entries(headers)) {
+  for (const [index, [name, value]] of Object.entries(headers).entries()) {
     try {
       if (typeof value !== 'string') throw new Error();
       validateHeaderName(name);
       validateHeaderValue(name, value);
     } catch {
-      throw new Error(`REST_HEADERS has an invalid name or value for header "${name}". Values must be strings`);
+      throw new Error(`Header number ${index + 1} in REST_HEADERS has an invalid name or value. Values must be strings`);
     }
   }
   return headers as Record<string, string>;
@@ -428,7 +429,7 @@ class RestTester {
   }).join(', ');
   
   return `Custom headers defined: ${headerList} (see config resource for headers)`;
-})()} | The tool automatically: - Normalizes endpoints (adds leading slash, removes trailing slashes) - Handles authentication header injection - Applies custom headers from HEADER_* environment variables - Accepts any HTTP status code as valid - Limits response size to ${RESPONSE_SIZE_LIMIT} bytes (see config resource for size limit settings) - Returns detailed response information including: * Full URL called * Status code and text * Response headers * Response body * Request details (method, headers, body) * Response timing * Validation messages | Error Handling: - Network errors are caught and returned with descriptive messages - Invalid status codes are still returned with full response details - Authentication errors include the attempted auth method | See the config resource for all configuration options, including header configuration.
+})()} | The tool automatically: - Normalizes endpoints (adds leading slash, removes trailing slashes) - Handles authentication header injection - Applies custom headers from the server configuration - Accepts any HTTP status code as valid - Limits response size to ${RESPONSE_SIZE_LIMIT} bytes (see config resource for size limit settings) - Returns detailed response information including: * Full URL called * Status code and text * Response headers * Response body * Request details (method, headers, body) * Response timing * Validation messages | Error Handling: - Network errors are caught and returned with descriptive messages - Invalid status codes are still returned with full response details - Authentication errors include the attempted auth method | See the config resource for all configuration options, including header configuration.
 `,
           inputSchema: {
             type: 'object',
@@ -444,7 +445,7 @@ class RestTester {
               },
               host: {
                 type: 'string',
-                description: `Optional base URL that replaces ${normalizeBaseUrl(process.env.REST_BASE_URL!)} for this request. Allowed origins: ${[BASE_URL.origin, ...ALLOWED_ORIGINS].join(', ')}. Configured authentication and HEADER_* values are only sent to ${BASE_URL.origin}.`,
+                description: `Optional base URL that replaces ${normalizeBaseUrl(process.env.REST_BASE_URL!)} for this request. Allowed origins: ${[BASE_URL.origin, ...ALLOWED_ORIGINS].join(', ')}. Configured authentication and custom headers are only sent to ${BASE_URL.origin}.`,
               },
               body: {
                 type: 'object',

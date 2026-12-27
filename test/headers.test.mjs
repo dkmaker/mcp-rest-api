@@ -53,7 +53,7 @@ test('an empty REST_HEADERS is ignored', async () => {
   assert.ok((await request({ REST_HEADERS: '' })).received);
 });
 
-for (const value of ['fake-secret', '["fake-secret"]', '{"X-A":{"b":"fake-secret"}}', '{"X A":"fake-secret"}', '{"X-A":"fake-secret\\n"}']) {
+for (const value of ['fake-secret', '["fake-secret"]', '{"X-A":{"b":"fake-secret"}}', '{"X A":"fake-secret"}', '{"Authorization: fake-secret":""}', '{"X-A":"fake-secret\\n"}']) {
   test(`the server does not start with REST_HEADERS=${value}`, () => {
     const { status, stderr } = spawnSync(process.execPath, [serverPath], {
       env: { REST_BASE_URL: 'http://localhost', REST_HEADERS: value },
