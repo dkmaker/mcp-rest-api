@@ -10,6 +10,7 @@ import {
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 import axios, { AxiosInstance, AxiosRequestConfig, Method } from 'axios';
+import { TokenProvider } from './token-provider.js';
 import { VERSION, SERVER_NAME } from './version.js';
 
 if (!process.env.REST_BASE_URL) {
@@ -29,7 +30,35 @@ const AUTH_BASIC_PASSWORD = process.env.AUTH_BASIC_PASSWORD;
 const AUTH_BEARER = process.env.AUTH_BEARER;
 const AUTH_APIKEY_HEADER_NAME = process.env.AUTH_APIKEY_HEADER_NAME;
 const AUTH_APIKEY_VALUE = process.env.AUTH_APIKEY_VALUE;
+const AUTH_TOKEN_MODULE = process.env.AUTH_TOKEN_MODULE;
 const REST_ENABLE_SSL_VERIFY = process.env.REST_ENABLE_SSL_VERIFY !== 'false';
+
+const parseHttpUrl = (value: string, variable: string): URL => {
+  let url: URL | undefined;
+  try {
+    url = new URL(value);
+  } catch {
+    // Reported below
+  }
+  if (!url || !/^https?:$/.test(url.protocol)) {
+    throw new Error(`${variable} must contain valid http:// or https:// URLs`);
+  }
+  return url;
+};
+
+const BASE_URL = parseHttpUrl(process.env.REST_BASE_URL, 'REST_BASE_URL');
+
+// Origins the 'host' argument may use in addition to the origin of REST_BASE_URL.
+// Configured credentials and HEADER_* values are never sent to these.
+const ALLOWED_ORIGINS = new Set(
+  (process.env.REST_ALLOWED_HOSTS ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => parseHttpUrl(entry, 'REST_ALLOWED_HOSTS').origin)
+);
+
+const RESOURCE_NAMES = new Set(['examples', 'response-format', 'config']);
 
 interface EndpointArgs {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
@@ -141,13 +170,8 @@ const isValidEndpointArgs = (args: any): args is EndpointArgs => {
       if (!/^https?:$/.test(url.protocol)) {
         throw new Error();
       }
-      // Remove trailing slash if present
-      if (url.pathname.endsWith('/') && url.pathname !== '/') {
-        url.pathname = url.pathname.replace(/\/+$/, '');
-        args.host = url.origin + url.pathname;
-      } else {
-        args.host = url.origin + url.pathname;
-      }
+      // Remove trailing slashes if present
+      args.host = url.origin + url.pathname.replace(/\/+$/, '');
     } catch (e) {
       throw new McpError(ErrorCode.InvalidParams, `Invalid host format. The 'host' argument must be a valid URL starting with http:// or https://, e.g. "https://example.com" or "http://localhost:3001/api/v1". Received: "${args.host}"`);
     }
@@ -159,6 +183,14 @@ const isValidEndpointArgs = (args: any): args is EndpointArgs => {
 const hasBasicAuth = () => AUTH_BASIC_USERNAME && AUTH_BASIC_PASSWORD;
 const hasBearerAuth = () => !!AUTH_BEARER;
 const hasApiKeyAuth = () => AUTH_APIKEY_HEADER_NAME && AUTH_APIKEY_VALUE;
+
+// Used only when no other authentication method is configured
+const tokenProvider = AUTH_TOKEN_MODULE && !hasBasicAuth() && !hasBearerAuth() && !hasApiKeyAuth()
+  ? new TokenProvider(AUTH_TOKEN_MODULE)
+  : undefined;
+if (AUTH_TOKEN_MODULE && !tokenProvider) {
+  console.error('AUTH_TOKEN_MODULE is ignored because another authentication method is configured');
+}
 
 // Collect custom headers from environment variables
 const getCustomHeaders = (): Record<string, string> => {
@@ -174,6 +206,38 @@ const getCustomHeaders = (): Record<string, string> => {
   }
   
   return headers;
+};
+
+// Names (lowercase) of all headers whose values come from the server configuration
+const getConfiguredHeaderNames = (): Set<string> => {
+  const names = Object.keys(getCustomHeaders());
+  if (hasBasicAuth() || hasBearerAuth() || tokenProvider) names.push('Authorization');
+  if (hasApiKeyAuth()) names.push(AUTH_APIKEY_HEADER_NAME as string);
+  return new Set(names.map((name) => name.toLowerCase()));
+};
+
+// A redirect keeps the configured headers only on the base origin, or when the
+// same host upgrades from http to https on the default ports.
+const isTrustedRedirect = (href: unknown): boolean => {
+  if (typeof href !== 'string') return false;
+  try {
+    const target = new URL(href);
+    if (target.origin === BASE_URL.origin) return true;
+    return BASE_URL.protocol === 'http:' && target.protocol === 'https:' &&
+      BASE_URL.port === '' && target.port === '' &&
+      target.hostname === BASE_URL.hostname;
+  } catch {
+    return false;
+  }
+};
+
+const dropConfiguredHeadersOnRedirect = (options: Record<string, any>): void => {
+  if (isTrustedRedirect(options.href)) return;
+  delete options.auth; // Set by axios when REST_BASE_URL contains user:password@
+  const configured = getConfiguredHeaderNames();
+  for (const name of Object.keys(options.headers ?? {})) {
+    if (configured.has(name.toLowerCase())) delete options.headers[name];
+  }
 };
 
 class RestTester {
@@ -253,6 +317,13 @@ class RestTester {
       }
 
       const resource = match[1];
+      if (!RESOURCE_NAMES.has(resource)) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          `Resource not found: ${resource}`
+        );
+      }
+
       const fs = await import('fs');
       const path = await import('path');
 
@@ -294,6 +365,8 @@ class RestTester {
     'Bearer token authentication configured' :
   hasApiKeyAuth() ? 
     `API Key using header: ${AUTH_APIKEY_HEADER_NAME}` :
+  tokenProvider ?
+    'Bearer token from AUTH_TOKEN_MODULE, renewed automatically' :
     'No authentication configured'
 } | ${(() => {
   const customHeaders = getCustomHeaders();
@@ -336,6 +409,10 @@ class RestTester {
                 type: 'string',
                 description: `Endpoint path (e.g. "/users"). Do not include full URLs - only the path. Example: "/api/users" will resolve to "${normalizeBaseUrl(process.env.REST_BASE_URL!)}/api/users"`,
               },
+              host: {
+                type: 'string',
+                description: `Optional base URL that replaces ${normalizeBaseUrl(process.env.REST_BASE_URL!)} for this request. Allowed origins: ${[BASE_URL.origin, ...ALLOWED_ORIGINS].join(', ')}. Configured authentication and HEADER_* values are only sent to ${BASE_URL.origin}.`,
+              },
               body: {
                 type: 'object',
                 description: 'Optional request body for POST/PUT requests',
@@ -373,11 +450,28 @@ class RestTester {
       const normalizedEndpoint = `/${request.params.arguments.endpoint.replace(/^\/+|\/+$/g, '')}`;
       
       const fullUrl = `${request.params.arguments.host || process.env.REST_BASE_URL}${normalizedEndpoint}`;
+      const targetOrigin = new URL(fullUrl).origin;
+      const isBaseOrigin = targetOrigin === BASE_URL.origin;
+      if (!isBaseOrigin && !ALLOWED_ORIGINS.has(targetOrigin)) {
+        throw new McpError(
+          ErrorCode.InvalidParams,
+          `Host not allowed: ${targetOrigin}. Only the origin of REST_BASE_URL and origins listed in the REST_ALLOWED_HOSTS environment variable can be used.`
+        );
+      }
+
+      let redirected = false;
+      let leftBaseOrigin = false;
+
       // Initialize request config
       const config: AxiosRequestConfig = {
           method: request.params.arguments.method as Method,
           url: fullUrl,
           headers: {},
+          beforeRedirect: (options) => {
+            redirected = true;
+            if (!isTrustedRedirect(options.href)) leftBaseOrigin = true;
+            dropConfiguredHeadersOnRedirect(options);
+          },
         };
 
       // Add request body for POST/PUT/PATCH
@@ -387,43 +481,79 @@ class RestTester {
 
       // Apply headers in order of priority (lowest to highest)
       
-      // 1. Custom global headers (lowest priority)
-      const customHeaders = getCustomHeaders();
+      // 1. Custom global headers (lowest priority), only for the base origin
+      const customHeaders = isBaseOrigin ? getCustomHeaders() : {};
       config.headers = {
         ...customHeaders,
         ...config.headers,
         ...(request.params.arguments.headers || {}) // Request-specific headers (middle priority)
       };
 
-      // 3. Authentication headers (highest priority)
-      if (hasBasicAuth()) {
+      // 3. Authentication headers (highest priority), only for the base origin
+      let authMethod = 'none';
+      if (isBaseOrigin && hasBasicAuth()) {
+        authMethod = 'basic';
         const base64Credentials = Buffer.from(`${AUTH_BASIC_USERNAME}:${AUTH_BASIC_PASSWORD}`).toString('base64');
         config.headers = {
           ...config.headers,
           'Authorization': `Basic ${base64Credentials}`
         };
-      } else if (hasBearerAuth()) {
+      } else if (isBaseOrigin && hasBearerAuth()) {
+        authMethod = 'bearer';
         config.headers = {
           ...config.headers,
           'Authorization': `Bearer ${AUTH_BEARER}`
         };
-      } else if (hasApiKeyAuth()) {
+      } else if (isBaseOrigin && hasApiKeyAuth()) {
+        authMethod = 'apikey';
         config.headers = {
           ...config.headers,
           [AUTH_APIKEY_HEADER_NAME as string]: AUTH_APIKEY_VALUE
         };
       }
 
-      try {
-        const startTime = Date.now();
-        const response = await this.axiosInstance.request(config);
-        const endTime = Date.now();
+      // Bearer token from AUTH_TOKEN_MODULE, only for the base origin
+      const applyModuleToken = async (provider: TokenProvider) => {
+        const result = await provider
+          // A copy, so the module cannot change the instance that sends the requests
+          .getToken({ axios: axios.create(this.axiosInstance.defaults), env: process.env })
+          .catch((error: unknown) => {
+            // The cause can contain secrets, so it only goes to the server log
+            console.error('AUTH_TOKEN_MODULE failed:', error instanceof Error ? error.message : 'unknown error');
+            throw new McpError(
+              ErrorCode.InternalError,
+              'Could not get a token from AUTH_TOKEN_MODULE. The cause is in the MCP server log.'
+            );
+          });
+        config.headers = {
+          ...config.headers,
+          'Authorization': `Bearer ${result.token}`
+        };
+        return result;
+      };
 
-        // Determine auth method used
-        let authMethod = 'none';
-        if (hasBasicAuth()) authMethod = 'basic';
-        else if (hasBearerAuth()) authMethod = 'bearer';
-        else if (hasApiKeyAuth()) authMethod = 'apikey';
+      try {
+        let moduleToken: Awaited<ReturnType<TokenProvider['getToken']>> | undefined;
+        if (isBaseOrigin && tokenProvider) {
+          authMethod = 'token-module';
+          moduleToken = await applyModuleToken(tokenProvider);
+        }
+
+        let startTime = Date.now();
+        let response = await this.axiosInstance.request(config);
+
+        // A 401 from another origin says nothing about the token
+        if (response.status === 401 && tokenProvider && moduleToken && !leftBaseOrigin) {
+          tokenProvider.invalidate(moduleToken.token);
+          // Retry once if the rejected token could be outdated. A redirected write is
+          // not sent again, because the API may already have processed it.
+          if (moduleToken.cached && (!redirected || config.method === 'GET')) {
+            await applyModuleToken(tokenProvider);
+            startTime = Date.now();
+            response = await this.axiosInstance.request(config);
+          }
+        }
+        const endTime = Date.now();
 
         // Prepare response object
         const responseObj: ResponseObject = {
@@ -491,7 +621,7 @@ class RestTester {
                   message: error.message,
                   code: error.code,
                   request: {
-                    url: `${process.env.REST_BASE_URL}${normalizedEndpoint}`,
+                    url: fullUrl,
                     method: config.method,
                     headers: {
                       ...sanitizeHeaders(config.headers as Record<string, string | undefined>, false),

@@ -3,3 +3,5 @@ build/
 src/version.ts
 .DS_Store
 *.log
+.pi/
+.anchor

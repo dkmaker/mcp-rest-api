@@ -3,6 +3,8 @@ name: Publish to NPM
 on:
   release:
     types: [published]
+  # Started by release-please.yml: releases created with GITHUB_TOKEN do not trigger workflows
+  workflow_dispatch:
 
 jobs:
   publish:
@@ -12,10 +14,10 @@ jobs:
       id-token: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24.x'
           registry-url: 'https://registry.npmjs.org'
@@ -25,6 +27,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Test
+        run: npm test
 
       - name: Publish to NPM with Provenance
         run: npm publish --provenance --access public

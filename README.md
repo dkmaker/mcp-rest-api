@@ -193,6 +193,7 @@ Note: Replace the environment variables with your actual values. Only configure 
 1. Basic Authentication (username/password)
 2. Bearer Token (if Basic Auth is not configured)
 3. API Key (if neither Basic Auth nor Bearer Token is configured)
+4. Token module (if none of the above are configured): set `AUTH_TOKEN_MODULE` to the path of a local JavaScript module that returns a bearer token. Use this for tokens that expire. See [the configuration guide](https://github.com/dkmaker/mcp-rest-api/blob/main/src/resources/config.md#token-module)
 
 ## Features
 
@@ -204,6 +205,9 @@ Note: Replace the environment variables with your actual values. Only configure 
   - Case-insensitive prefix (HEADER_, header_, HeAdEr_)
   - Case preservation for header names
   - Priority-based application (per-request > auth > custom)
+- Per-request `host` override:
+  - Limited to the origin of REST_BASE_URL, plus origins listed in REST_ALLOWED_HOSTS (comma-separated)
+  - Configured authentication and HEADER_* values are only sent to the origin of REST_BASE_URL, also after redirects
 - Request body handling for POST/PUT methods
 - Response Size Management:
   - Automatic response size limiting (default: 10KB/10000 bytes)
@@ -219,6 +223,7 @@ Note: Replace the environment variables with your actual values. Only configure 
   - Basic Authentication (username/password)
   - Bearer Token Authentication
   - API Key Authentication (custom header)
+  - Expiring bearer tokens, renewed by your own token module
 
 ## Usage Examples
 
