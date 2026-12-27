@@ -35,6 +35,13 @@ To send extra headers with every request, add them to `env` in `~/.claude/settin
 
 Do not put secrets here, because this file is plain text.
 
+On Debian and Ubuntu, headers with a hyphen in the name do not reach the server this way, because `npx` starts it through `dash`, which removes such variables. Install the package globally there and add the server without the plugin:
+
+```bash
+npm install -g dkmaker-mcp-rest-api
+claude mcp add rest-api --env REST_BASE_URL=http://localhost:3000 --env HEADER_X-API-Version=2.0 -- dkmaker-mcp-rest-api
+```
+
 ## Tokens that expire
 
 Set "Token module" to a local JavaScript file that returns a token. See [the configuration guide](https://github.com/dkmaker/mcp-rest-api/blob/main/src/resources/config.md#token-module).
