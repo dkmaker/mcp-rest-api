@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3](https://github.com/dkmaker/mcp-rest-api/compare/v0.4.2...v0.4.3) (2026-12-27)
+
+
+### Features
+
+* get expiring bearer tokens from a local module ([#50](https://github.com/dkmaker/mcp-rest-api/issues/50)) ([dfef526](https://github.com/dkmaker/mcp-rest-api/commit/dfef52624e30bc95d3282763b93c47f241f97809))
+
 ## [0.4.2](https://github.com/dkmaker/mcp-rest-api/compare/v0.4.1...v0.4.2) (2026-12-26)
 
 
